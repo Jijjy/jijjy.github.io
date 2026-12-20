@@ -103,7 +103,7 @@ body {
 .overlay h2 { font-size: 1.8rem; margin: 12px 0 8px; }
 .overlay p { font-size: 1.2rem; color: var(--muted); margin: 0 0 24px; }
 .overlay .actions { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; }
-.overlay .actions .btn { min-width: 200px; font-size: 1.2rem; }
+.overlay .actions .btn { min-width: min(280px, 100%); min-height: 88px; padding: 0 32px; font-size: 1.45rem; border-radius: 22px; }
 
 @keyframes shake {
   0%, 100% { translate: 0; }

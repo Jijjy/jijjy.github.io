@@ -83,14 +83,13 @@
     <div id="board"></div>
   </div>
 
-  <div class="overlay" id="win">
+  <div class="overlay tap" id="win">
     <div class="box">
       <div class="big">🎉</div>
       <h2>Well done!</h2>
       <p>You cleared all the tiles.</p>
       <div class="actions">
-        <button class="btn primary" data-new="easy">Play easy</button>
-        <button class="btn primary" data-new="normal">Play bigger</button>
+        <button class="btn primary" data-new>Play again</button>
       </div>
     </div>
   </div>
@@ -110,12 +109,9 @@
     <div class="box">
       <div class="big">🀄</div>
       <h2>New game</h2>
-      <p>How many tiles?</p>
+      <p>Start again with new tiles?</p>
       <div class="actions">
-        <button class="btn primary" data-new="easy">Few tiles</button>
-        <button class="btn primary" data-new="normal">More tiles</button>
-      </div>
-      <div class="actions" style="margin-top:16px">
+        <button class="btn primary" data-new>New game</button>
         <button class="btn" id="cancel">Keep playing</button>
       </div>
     </div>
@@ -136,14 +132,10 @@
       return out;
     }
 
-    const LAYOUTS = {
-      easy: [...grid(0, 0, 4, 3, 0), ...grid(3, 1, 1, 2, 1)],                         // 14 tiles
-      normal: [...grid(0, 0, 5, 4, 0), ...grid(1, 1, 4, 3, 1), ...grid(4, 2, 1, 2, 2)], // 34 tiles
-    };
+    const LAYOUT = [...grid(0, 0, 5, 4, 0), ...grid(1, 1, 4, 3, 1), ...grid(4, 2, 1, 2, 2)]; // 34 tiles
 
     const SAVE_KEY = 'mahjong-v2';
     let tiles = [];     // { x, y, z, face, alive }
-    let level = 'easy';
     let selected = null;
     let history = [];   // pairs of tile indexes, for undo
 
@@ -196,9 +188,8 @@
       return false;
     }
 
-    function newGame(lv) {
-      level = lv;
-      tiles = LAYOUTS[lv].map((p) => ({ ...p, face: '', alive: true }));
+    function newGame() {
+      tiles = LAYOUT.map((p) => ({ ...p, face: '', alive: true }));
       const pairs = shuffle(FACES.slice()).slice(0, tiles.length / 2);
       assignFaces(tiles, pairs);
       selected = null;
@@ -234,6 +225,28 @@
       }
       selected = t;
       render();
+    }
+
+    // Aim help: a tap that just misses a tile that can be picked still picks it.
+    // A tile hit dead on that can be picked always wins. Otherwise take the
+    // nearest pickable tile within a small reach of the tap.
+    function aimTap(e) {
+      const hitEl = e.target.closest('.tile');
+      const hit = hitEl && tiles.find((t) => t.el === hitEl && t.alive);
+      const list = alive();
+      if (hit && isFree(hit, list)) { tap(hit, hitEl); return; }
+      let best = null, bestD = Infinity;
+      for (const t of list) {
+        if (!isFree(t, list)) continue;
+        const r = t.el.getBoundingClientRect();
+        const reach = r.width * 0.22;
+        const dx = Math.max(r.left - e.clientX, 0, e.clientX - r.right);
+        const dy = Math.max(r.top - e.clientY, 0, e.clientY - r.bottom);
+        const d = Math.hypot(dx, dy);
+        if (d <= reach && d < bestD) { best = t; bestD = d; }
+      }
+      if (best) tap(best, best.el);
+      else if (hit) tap(hit, hitEl);   // a blocked tile: it shakes
     }
 
     function afterMove() {
@@ -326,7 +339,6 @@
         face.textContent = t.face;
         face.style.fontSize = w * 0.62 + 'px';
         el.appendChild(face);
-        el.addEventListener('click', () => tap(t, el));
         t.el = el;
         board.appendChild(el);
       });
@@ -336,7 +348,7 @@
     function save() {
       try {
         localStorage.setItem(SAVE_KEY, JSON.stringify({
-          level, history,
+          history,
           tiles: tiles.map(({ x, y, z, face, alive }) => ({ x, y, z, face, alive })),
         }));
       } catch (e) { /* storage not available */ }
@@ -346,7 +358,6 @@
       try {
         const s = JSON.parse(localStorage.getItem(SAVE_KEY));
         if (s && s.tiles && s.tiles.some((t) => t.alive)) {
-          level = s.level;
           tiles = s.tiles;
           history = s.history || [];
           return true;
@@ -363,11 +374,14 @@
     // Tap anywhere in the message to go on.
     $('stuck').addEventListener('click', (e) => { if (!e.target.closest('button')) $('shuffle').click(); });
     for (const b of document.querySelectorAll('[data-new]'))
-      b.addEventListener('click', () => { newGame(b.dataset.new); save(); });
+      b.addEventListener('click', () => { newGame(); save(); });
+    // Tap anywhere in the message to go on.
+    $('win').addEventListener('click', (e) => { if (!e.target.closest('button')) { newGame(); save(); } });
+    $('area').addEventListener('click', aimTap);
     window.addEventListener('resize', render);
 
     if (load()) { render(); if (!findPair()) $('stuck').classList.add('show'); }
-    else newGame('easy');
+    else newGame();
   </script>
   <script>
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => { });
