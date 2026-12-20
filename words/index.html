@@ -3,7 +3,7 @@
 
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#fbf6ec">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -13,6 +13,7 @@
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <title>Word Games</title>
   <link rel="stylesheet" href="../games.css">
+  <script src="../games.js"></script>
   <style>
     main {
       max-width: 1000px;
@@ -73,8 +74,20 @@
       transition: opacity 0.3s, background 0.2s;
     }
 
-    .choice:active { transform: scale(0.97); }
-    .choice.right { background: var(--good-soft); border-color: var(--good); color: var(--good); }
+    .choice { box-shadow: 0 5px 0 var(--border); }
+    .choice:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--border); }
+    .choice.right {
+      background: var(--good-soft); border-color: var(--good); color: var(--good);
+      box-shadow: 0 5px 0 #a5d6a7; animation: pop 0.4s;
+    }
+
+    /* Each new question and its answers slide in. */
+    .question.enter, .choices.enter .choice { animation: slide-in 0.4s cubic-bezier(0.2, 1.2, 0.4, 1) backwards; }
+    .choices.enter .choice:nth-child(1) { animation-delay: 0.08s; }
+    .choices.enter .choice:nth-child(2) { animation-delay: 0.14s; }
+    .choices.enter .choice:nth-child(3) { animation-delay: 0.2s; }
+    @keyframes slide-in { from { opacity: 0; translate: 0 20px; } }
+    .blank.filled { animation: pop 0.4s; }
     .choice.tried { opacity: 0.3; border-style: dashed; }
 
     .feedback {
@@ -87,7 +100,7 @@
 
     .feedback.soft { color: var(--muted); }
 
-    .stars { font-size: 1.2rem; font-weight: 700; color: var(--muted); white-space: nowrap; }
+    .stars { display: inline-block; font-size: 1.2rem; font-weight: 700; color: var(--muted); white-space: nowrap; }
   </style>
 </head>
 
@@ -246,6 +259,8 @@
       $('feedback').className = 'feedback';
       const box = $('choices');
       box.textContent = '';
+      Juice.replay($('question'), 'enter');
+      Juice.replay(box, 'enter');
       for (const opt of q.options) {
         const b = document.createElement('button');
         b.className = 'choice';
@@ -262,15 +277,20 @@
         locked = true;
         btn.classList.add('right');
         btn.textContent = '✓ ' + opt;
-        if (q.fill) $('blank').textContent = opt;
+        if (q.fill) { $('blank').textContent = opt; $('blank').classList.add('filled'); }
         const praise = pick(PRAISE);
         $('feedback').textContent = praise;
+        Juice.replay($('feedback'), 'pop');
         stars++;
         $('stars').textContent = '⭐ ' + stars;
+        Juice.replay($('stars'), 'pop');
+        Juice.burst(btn, { count: 14 });
+        Juice.buzz();
         setTimeout(next, 1800);
       } else {
         btn.classList.add('tried');
         btn.disabled = true;
+        Juice.replay(btn, 'shake');
         $('feedback').textContent = 'Try another one';
         $('feedback').className = 'feedback soft';
       }
@@ -289,9 +309,6 @@
     if (!('speechSynthesis' in window)) $('speak').style.display = 'none';
     window.addEventListener('hashchange', start);
     start();
-  </script>
-  <script>
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => { });
   </script>
 </body>
 

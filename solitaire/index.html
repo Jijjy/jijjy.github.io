@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="fit">
 
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#2e6b45">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -13,6 +13,7 @@
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <title>Solitaire</title>
   <link rel="stylesheet" href="../games.css">
+  <script src="../games.js"></script>
   <style>
     body {
       background: #2e6b45;
@@ -143,6 +144,7 @@
     let S;            // { stock, waste, found[4], tab[7] }
     let undoStack = [];
     let finishing = false;
+    let homeSuit = -1;   // a card just went home to this suit: sparkle there
 
     const $ = (id) => document.getElementById(id);
     const table = $('table');
@@ -169,7 +171,8 @@
       undoStack = [];
       finishing = false;
       hideOverlays();
-      render();
+      render(true);
+      deal();
       save();
     }
 
@@ -220,7 +223,7 @@
       snapshot();
       const list = sourceList(src);
       const cards = list.splice(idx);
-      if (dst.kind === 'found') S.found[cards[0].s].push(...cards);
+      if (dst.kind === 'found') { S.found[cards[0].s].push(...cards); homeSuit = cards[0].s; }
       else S.tab[dst.i].push(...cards);
       if (src.kind === 'tab') {
         const t = last(list);
@@ -265,11 +268,16 @@
       render();
       save();
       if (S.found.every((f) => f.length === 13)) {
-        setTimeout(() => $('win').classList.add('show'), 400);
+        setTimeout(win, 400);
         return;
       }
       // When every card is face up and the deck is used, put the cards home for the player.
       if (!S.stock.length && !S.waste.length && S.tab.every((c) => c.every((x) => x.up))) autoFinish();
+    }
+
+    function win() {
+      $('win').classList.add('show');
+      Juice.confetti();
     }
 
     function autoFinish() {
@@ -280,6 +288,7 @@
           if (c && canFound(c)) {
             S.tab[i].pop();
             S.found[c.s].push(c);
+            homeSuit = c.s;
             render();
             setTimeout(step, 140);
             return;
@@ -287,7 +296,7 @@
         }
         finishing = false;
         save();
-        if (S.found.every((f) => f.length === 13)) setTimeout(() => $('win').classList.add('show'), 300);
+        if (S.found.every((f) => f.length === 13)) setTimeout(win, 300);
       };
       step();
     }
@@ -375,6 +384,7 @@
       el.style.top = y + 'px';
       el.style.width = geo.cw + 'px';
       el.style.height = geo.ch + 'px';
+      el.dataset.key = card.s + '-' + card.r;
       if (card.up) {
         if (isRed(card)) el.classList.add('red');
         const corner = document.createElement('div');
@@ -417,7 +427,49 @@
       return el;
     }
 
-    function render() {
+    // Where each card was drawn last time, so that moved cards can slide from there.
+    function cardPlaces() {
+      const t = table.getBoundingClientRect();
+      const out = new Map();
+      for (const el of table.querySelectorAll('.card[data-key]')) {
+        const r = el.getBoundingClientRect();
+        out.set(el.dataset.key, { x: r.left - t.left, y: r.top - t.top, up: !el.classList.contains('down') });
+      }
+      return out;
+    }
+
+    // Cards slide from where they were. A card that turns over flips.
+    // A new game: the cards fly out from the deck one after another.
+    function deal() {
+      if (Juice.calm) return;
+      const from = new Map();
+      for (const el of table.querySelectorAll('.card[data-key]'))
+        from.set(el.dataset.key, { x: colX(0), y: geo.rowTop, up: false });
+      animateCards(from, 30);
+    }
+
+    function animateCards(before, stagger = 0) {
+      const t = table.getBoundingClientRect();
+      let n = 0;
+      for (const el of table.querySelectorAll('.card[data-key]')) {
+        const old = before.get(el.dataset.key);
+        if (!old) continue;
+        const r = el.getBoundingClientRect();
+        const dx = old.x - (r.left - t.left), dy = old.y - (r.top - t.top);
+        const flip = !old.up && !el.classList.contains('down');
+        if (Math.abs(dx) + Math.abs(dy) < 2 && !flip) continue;
+        const from = `translate(${dx}px, ${dy}px)` + (flip ? ' scaleX(0.05)' : '');
+        el.style.zIndex = 3000;
+        el.animate([{ transform: from }, { transform: 'none' }], {
+          duration: flip && !dx && !dy ? 180 : 240, delay: stagger * n++,
+          easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)', fill: 'backwards',
+        })
+          .finished.then(() => { el.style.zIndex = ''; }, () => { });
+      }
+    }
+
+    function render(still) {
+      const before = still || Juice.calm ? null : cardPlaces();
       layout();
       table.textContent = '';
       const { ch, rowTop, tabTop } = geo;
@@ -475,6 +527,14 @@
       }
 
       $('undo').disabled = !undoStack.length;
+      if (before) animateCards(before);
+      if (homeSuit >= 0) {
+        const f = S.found[homeSuit];
+        const el = f.length && table.querySelector(`[data-key="${homeSuit}-${f.length}"]`);
+        if (el) setTimeout(() => { Juice.burst(el, { count: 8, color: '#ffd54f' }); Juice.replay(el, 'pop'); }, 200);
+        if (!finishing) Juice.buzz();
+        homeSuit = -1;
+      }
     }
 
     // ---------- drag and drop ----------
@@ -524,8 +584,7 @@
       const dst = dropTarget(d);
       if (dst) { move(d.src, d.idx, dst); done(); return; }
       // Not a legal place: slide the cards back.
-      for (const el of d.els) { el.classList.add('back'); el.style.transform = ''; }
-      setTimeout(render, 200);
+      render();
     }
 
     // The legal place that the dragged card covers the most.
@@ -579,12 +638,9 @@
     for (const b of document.querySelectorAll('[data-new]')) b.addEventListener('click', newGame);
     // Tap anywhere in the message to go on.
     $('win').addEventListener('click', (e) => { if (!e.target.closest('button')) $('win').querySelector('button').click(); });
-    window.addEventListener('resize', render);
+    window.addEventListener('resize', () => render(true));
 
     if (load()) done(); else newGame();
-  </script>
-  <script>
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => { });
   </script>
 </body>
 

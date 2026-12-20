@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="fit">
 
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#fbf6ec">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -13,6 +13,7 @@
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <title>Jigsaw</title>
   <link rel="stylesheet" href="../games.css">
+  <script src="../games.js"></script>
   <style>
     body { display: flex; flex-direction: column; overflow: hidden; height: 100vh; height: 100dvh; }
 
@@ -83,6 +84,13 @@
       border-radius: 8px;
       box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
     }
+
+    .piece.snap { animation: snap 0.35s cubic-bezier(0.2, 1.6, 0.4, 1); }
+    @keyframes snap { 0% { scale: 1.12; } 100% { scale: 1; } }
+
+    /* A finished picture glows once. */
+    #board.done { animation: glow-board 1s; }
+    @keyframes glow-board { 40% { outline-color: #f9a825; box-shadow: 0 0 30px #f9a825; } }
 
     .piece.placed {
       transform: none;
@@ -235,6 +243,7 @@
         return p;
       });
       selected = null;
+      board.classList.remove('done');
       $('win').classList.remove('show');
       layout();
     }
@@ -318,7 +327,13 @@
       if (selected === pc) selected = null;
       place(pc);
       clearHint();
-      if (pieces.every((q) => q.placed)) setTimeout(showWin, 600);
+      Juice.buzz();
+      // A little snap when it lands, then sparkles.
+      setTimeout(() => { Juice.replay(pc.el, 'snap'); Juice.burst(pc.el, { count: 10 }); }, 220);
+      if (pieces.every((q) => q.placed)) {
+        setTimeout(() => Juice.replay(board, 'done'), 300);
+        setTimeout(showWin, 1100);
+      }
     }
 
     // The complete picture, with the piece lines faintly on it.
@@ -343,12 +358,13 @@
       g.globalAlpha = 0.2;
       g.drawImage(lines, 0, 0);
       $('win').classList.add('show');
+      Juice.confetti();
     }
 
     function select(pc) {
       if (selected) selected.el.classList.remove('selected');
       selected = selected === pc ? null : pc;
-      if (selected) selected.el.classList.add('selected');
+      if (selected) { selected.el.classList.add('selected'); Juice.replay(selected.el, 'snap'); }
     }
 
     function tapCell(k, cell) {
@@ -432,9 +448,6 @@
     window.addEventListener('resize', layout);
 
     newPuzzle();
-  </script>
-  <script>
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => { });
   </script>
 </body>
 

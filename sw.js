@@ -1,10 +1,11 @@
 // Offline support for the games. Network first, so updates show at once when online;
 // the cache is used when there is no network.
 // sheet-practice has its own service worker and is left alone.
-const CACHE = 'games-v1';
+const CACHE = 'games-v2';
 const SHELL = [
   '/',
   '/games.css',
+  '/games.js',
   '/manifest.webmanifest',
   '/icons/icon-192.png',
   '/icons/icon-512.png',

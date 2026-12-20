@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="fit">
 
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#fbf6ec">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -13,6 +13,7 @@
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <title>Word Wheel</title>
   <link rel="stylesheet" href="../games.css">
+  <script src="../games.js"></script>
   <style>
     body { display: flex; flex-direction: column; overflow: hidden; height: 100vh; height: 100dvh; }
 
@@ -71,7 +72,6 @@
 
     .cell.hinted { color: var(--accent); }
     .word.found .cell { background: var(--good-soft); border-color: var(--good); color: var(--good); }
-    .word.new .cell { animation: pop 0.45s; }
     .word.again .cell { animation: glow 0.9s; }
 
     @keyframes pop { 50% { scale: 1.2; } }
@@ -142,7 +142,19 @@
       z-index: 1;
     }
 
-    .letter.on { background: var(--accent); color: #fff; }
+    .letter { transition: background 0.12s, color 0.12s, scale 0.12s; }
+    .letter.on { background: var(--accent); color: #fff; scale: 1.04; }
+
+    /* Letters drop into a found word one after another. */
+    .word.new .cell { animation: drop-in 0.4s cubic-bezier(0.2, 1.5, 0.4, 1) backwards; }
+    .word.new .cell:nth-child(2) { animation-delay: 0.06s; }
+    .word.new .cell:nth-child(3) { animation-delay: 0.12s; }
+    .word.new .cell:nth-child(4) { animation-delay: 0.18s; }
+    .word.new .cell:nth-child(5) { animation-delay: 0.24s; }
+    .word.new .cell:nth-child(6) { animation-delay: 0.3s; }
+    .word.new .cell:nth-child(7) { animation-delay: 0.36s; }
+    @keyframes drop-in { from { translate: 0 -40%; scale: 0.4; opacity: 0; } }
+    .cell.hinted.fresh { animation: drop-in 0.4s cubic-bezier(0.2, 1.5, 0.4, 1); }
   </style>
 </head>
 
@@ -388,6 +400,7 @@
       m.textContent = text;
       m.className = good ? 'good' : '';
       m.style.opacity = 1;
+      Juice.replay(m, 'pop');
       clearTimeout(msgTimer);
       msgTimer = setTimeout(() => { m.style.opacity = 0; }, 1800);
     }
@@ -414,10 +427,18 @@
         build();
         flash(rowFor(w), 'new');
         say(pick(PRAISE), true);
+        Juice.burst(rowFor(w), { count: 14 });
+        Juice.buzz();
         afterFind();
       } else if (p.extra.includes(w) || dictionary.has(w.toLowerCase())) {
         if (bonus.has(w)) say('You have that one');
-        else { bonus.add(w); say('⭐ Bonus word!', true); save(); }
+        else {
+          bonus.add(w);
+          say('⭐ Bonus word!', true);
+          Juice.burst($('msg'), { color: '#f9a825', count: 10 });
+          Juice.buzz();
+          save();
+        }
       } else {
         say(w.length < 3 ? 'Words need 3 letters or more' : 'Try another word');
         const c = $('current');
@@ -433,7 +454,7 @@
       const b = bonus.size;
       $('winText').textContent = 'You found all the words.' +
         (b ? ` And ${b} bonus word${b > 1 ? 's' : ''}!` : '');
-      setTimeout(() => $('win').classList.add('show'), 900);
+      setTimeout(() => { $('win').classList.add('show'); Juice.confetti(); }, 1000);
     }
 
     // A hint shows one more letter of the shortest word not found yet.
@@ -448,6 +469,8 @@
         afterFind();
       } else {
         build();
+        const cells = rowFor(w).children;
+        cells[hints[w] - 1].classList.add('fresh');
         save();
       }
     }
@@ -508,9 +531,6 @@
     if (!load()) start(0);
     else if (found.size === puzzle().words.length) start(level + 1);
     else mix();
-  </script>
-  <script>
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => { });
   </script>
 </body>
 
