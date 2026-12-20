@@ -78,9 +78,15 @@ html.fit body { touch-action: none; }
   line-height: 1.1;
 }
 
-.btn.primary { background: var(--accent); color: #fff; }
-.btn:active { transform: scale(0.96); }
-.btn:disabled { opacity: 0.35; transform: none; }
+/* Buttons sit up a little and press down when tapped. */
+.btn {
+  box-shadow: 0 4px 0 rgba(21, 94, 117, 0.25);
+  transition: transform 0.08s, box-shadow 0.08s, opacity 0.2s;
+}
+.btn.primary { background: var(--accent); color: #fff; box-shadow: 0 4px 0 #0c3c4b; }
+.btn:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(21, 94, 117, 0.25); }
+.btn.primary:active { box-shadow: 0 1px 0 #0c3c4b; }
+.btn:disabled { opacity: 0.35; transform: none; box-shadow: none; }
 .btn:focus-visible { outline: 4px solid #f9a825; outline-offset: 3px; }
 
 /* Full-screen message (win, no moves). */
@@ -95,7 +101,9 @@ html.fit body { touch-action: none; }
   z-index: 10000;
 }
 
-.overlay.show { display: flex; }
+.overlay.show { display: flex; animation: fade-in 0.25s; }
+.overlay.show .box { animation: pop-in 0.45s cubic-bezier(0.2, 1.4, 0.4, 1); }
+.overlay.show .big { animation: bounce 1.2s 0.3s ease-in-out 2; }
 .overlay.tap { cursor: pointer; }
 
 .overlay .box {
@@ -121,3 +129,19 @@ html.fit body { touch-action: none; }
 }
 
 .shake { animation: shake 0.35s; }
+
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes pop-in { from { opacity: 0; scale: 0.7; } }
+@keyframes bounce {
+  0%, 100% { translate: 0 0; rotate: 0deg; }
+  25% { translate: 0 -14px; rotate: -8deg; }
+  50% { translate: 0 0; rotate: 0deg; }
+  75% { translate: 0 -7px; rotate: 6deg; }
+}
+@keyframes pop { 40% { scale: 1.15; } }
+.pop { animation: pop 0.35s; }
+
+/* People who ask their device for less motion get no bounces or slides. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

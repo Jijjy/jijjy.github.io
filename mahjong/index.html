@@ -13,6 +13,7 @@
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <title>Mahjong</title>
   <link rel="stylesheet" href="../games.css">
+  <script src="../games.js"></script>
   <style>
     body { display: flex; flex-direction: column; overflow: hidden; height: 100vh; height: 100dvh; }
 
@@ -46,7 +47,7 @@
       box-shadow: 5px 6px 0 #a8977a, 7px 10px 10px rgba(0, 0, 0, 0.25);
       line-height: 1;
       cursor: pointer;
-      transition: background 0.15s, opacity 0.3s, scale 0.3s;
+      transition: background 0.15s, translate 0.15s, box-shadow 0.15s;
     }
 
     /* Tiles that cannot be picked yet are a little darker. */
@@ -54,6 +55,8 @@
     .tile.blocked .face { opacity: 0.6; }
 
     .tile.selected {
+      translate: -3px -5px;
+      animation: lift 0.2s cubic-bezier(0.2, 1.6, 0.4, 1);
       background: var(--select);
       border-color: #f57f17;
       box-shadow: 0 0 0 5px #f57f17, 5px 6px 0 #a8977a;
@@ -63,9 +66,29 @@
       background: #c8e6c9;
       border-color: var(--good);
       box-shadow: 0 0 0 5px var(--good), 5px 6px 0 #a8977a;
+      animation: pulse 0.8s ease-in-out infinite alternate;
     }
 
-    .tile.gone { opacity: 0; scale: 0.6; pointer-events: none; }
+    .tile.gone { opacity: 0; pointer-events: none; }
+
+    /* A matched pair swells, glows and fades away. */
+    .tile.vanish {
+      animation: vanish 0.45s ease-in forwards;
+      background: var(--select);
+      border-color: #f57f17;
+    }
+    @keyframes vanish {
+      0% { opacity: 1; scale: 1; }
+      35% { opacity: 1; scale: 1.15; }
+      100% { opacity: 0; scale: 0.5; }
+    }
+
+    /* A tile that can now be picked brightens. */
+    .tile.freed { animation: freed 0.5s; }
+    @keyframes freed { 0% { background: #e4dccd; } 50% { scale: 1.06; } }
+
+    @keyframes pulse { to { scale: 1.06; } }
+    @keyframes lift { from { translate: 0 0; } }
   </style>
 </head>
 
@@ -138,6 +161,7 @@
     let tiles = [];     // { x, y, z, face, alive }
     let selected = null;
     let history = [];   // pairs of tile indexes, for undo
+    let fx = { vanish: [], freed: [] };   // effects for the next render
 
     const $ = (id) => document.getElementById(id);
     const board = $('board');
@@ -215,8 +239,15 @@
       if (!isFree(t, list)) { shake(el); return; }
       if (selected === t) { selected = null; render(); return; }
       if (selected && selected.face === t.face) {
+        const before = new Set(list.filter((o) => isFree(o, list)));
         selected.alive = false;
         t.alive = false;
+        const after = alive();
+        fx.vanish = [selected, t];
+        fx.freed = after.filter((o) => isFree(o, after) && !before.has(o));
+        Juice.burst(selected.el);
+        Juice.burst(el);
+        Juice.buzz();
         history.push([tiles.indexOf(selected), tiles.indexOf(t)]);
         selected = null;
         render();
@@ -251,7 +282,7 @@
 
     function afterMove() {
       save();
-      if (!alive().length) setTimeout(() => $('win').classList.add('show'), 400);
+      if (!alive().length) setTimeout(() => { $('win').classList.add('show'); Juice.confetti(); }, 500);
       else if (!findPair()) setTimeout(() => $('stuck').classList.add('show'), 500);
     }
 
@@ -326,7 +357,9 @@
       tiles.forEach((t) => {
         const el = document.createElement('div');
         el.className = 'tile';
-        if (!t.alive) el.classList.add('gone');
+        if (fx.vanish.includes(t)) el.classList.add('vanish');
+        else if (!t.alive) el.classList.add('gone');
+        if (fx.freed.includes(t)) el.classList.add('freed');
         else if (!isFree(t, list)) el.classList.add('blocked');
         if (t === selected) el.classList.add('selected');
         el.style.left = t.x * w / 2 - t.z * lift + 'px';
@@ -343,6 +376,7 @@
         board.appendChild(el);
       });
       $('undo').disabled = !history.length;
+      fx = { vanish: [], freed: [] };
     }
 
     function save() {
@@ -382,12 +416,6 @@
 
     if (load()) { render(); if (!findPair()) $('stuck').classList.add('show'); }
     else newGame();
-  </script>
-  <script>
-    // iPhone and iPad ignore the no-zoom setting: stop two-finger zoom here.
-    for (const t of ['gesturestart', 'gesturechange']) document.addEventListener(t, (e) => e.preventDefault());
-    document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => { });
   </script>
 </body>
 
