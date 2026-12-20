@@ -25,14 +25,23 @@ html, body {
   -webkit-text-size-adjust: 100%;
 }
 
+/* No zoom and no pull-to-refresh or bounce from a stray finger.
+   Only up-and-down scroll is allowed, where a page is taller than the screen. */
+html, body { overscroll-behavior: none; }
+
 body {
-  touch-action: manipulation;
+  touch-action: pan-y;
+  overflow-x: clip;
   -webkit-tap-highlight-color: transparent;
   -webkit-user-select: none;
   user-select: none;
   min-height: 100vh;
   min-height: 100dvh;
 }
+
+/* Full-screen games: the page never scrolls. */
+html.fit, html.fit body { overflow: hidden; height: 100%; }
+html.fit body { touch-action: none; }
 
 .topbar {
   display: flex;
